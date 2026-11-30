@@ -1,0 +1,32 @@
+.loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loader__spinner {
+  display: inline-block;
+  border-radius: 50%;
+  border-style: solid;
+  border-color: currentColor;
+  border-right-color: transparent;
+  animation: loader-spin 0.7s linear infinite;
+}
+
+.loader--sm .loader__spinner {
+  width: 1rem;
+  height: 1rem;
+  border-width: 2px;
+}
+
+.loader--md .loader__spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-width: 2.5px;
+}
+
+@keyframes loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
