@@ -24,7 +24,6 @@ def get_all_projects(db: Session):
 def get_project_by_id(db: Session, project_id: UUID):
     return db.get(Project, project_id)
 
-
 def update_project(
     db: Session,
     project_id: UUID,
@@ -35,13 +34,25 @@ def update_project(
     if project is None:
         return None
 
-    for field, value in project_data.model_dump(exclude_unset=True).items():
+    update_data = project_data.model_dump(exclude_unset=True)
+
+    # Validate the final date range after applying the requested changes
+    new_start_date = update_data.get("start_date", project.start_date)
+    new_end_date = update_data.get("end_date", project.end_date)
+
+    if (
+        new_start_date is not None
+        and new_end_date is not None
+        and new_end_date < new_start_date
+    ):
+        raise ValueError("end_date must be on or after start_date")
+
+    for field, value in update_data.items():
         setattr(project, field, value)
 
     db.commit()
     db.refresh(project)
     return project
-
 
 def delete_project(db: Session, project_id: UUID):
     project = db.get(Project, project_id)

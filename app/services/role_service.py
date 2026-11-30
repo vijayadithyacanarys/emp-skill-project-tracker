@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db_compat import exact_string_equal
 from app.models.role import Role
 from app.schemas.role import RoleCreate, RoleUpdate
+from app.models.employee_role import EmployeeRole
 
 
 # CREATE
@@ -83,12 +84,35 @@ def delete_role(db: Session, role_id: int):
         return False
 
     try:
+        # Find employees assigned to this role
+        employee_ids = db.scalars(
+            select(EmployeeRole.employee_id).where(
+                EmployeeRole.role_id == role_id
+            )
+        ).all()
+
+        if employee_ids:
+            # Check whether any affected employee has only one role
+            role_counts = db.execute(
+                select(
+                    EmployeeRole.employee_id,
+                    func.count(EmployeeRole.role_id)
+                )
+                .where(EmployeeRole.employee_id.in_(employee_ids))
+                .group_by(EmployeeRole.employee_id)
+            ).all()
+
+            if any(count <= 1 for _, count in role_counts):
+                raise ValueError(
+                    "Cannot delete this role because it is the "
+                    "only assigned role for one or more employees"
+                )
+
         db.delete(role)
         db.commit()
+
         return True
 
-    except IntegrityError:
+    except Exception:
         db.rollback()
-        raise RuntimeError(
-            "Cannot delete this role because employees are assigned to it"
-        )
+        raise

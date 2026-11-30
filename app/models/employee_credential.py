@@ -12,6 +12,10 @@ from app.db_compat import (
 )
 from app.models.employee import Employee
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.employee import Employee
 
 class EmployeeCredential(Base):
     __tablename__ = "emp_credentials"
@@ -57,6 +61,6 @@ class EmployeeCredential(Base):
         onupdate=current_timestamp_expression(),
     )
 
-    employee: Mapped[Employee] = relationship(
+    employee: Mapped["Employee"] = relationship(
         back_populates="credential",
     )

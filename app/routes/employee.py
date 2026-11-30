@@ -1,4 +1,6 @@
+
 from uuid import UUID
+from zipfile import BadZipFile
 
 from fastapi import (
     APIRouter,
@@ -6,12 +8,11 @@ from fastapi import (
     File,
     HTTPException,
     status,
-    UploadFile
+    UploadFile,
 )
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from zipfile import BadZipFile
 
 from app.database import get_db
 from app.dependencies.authorization import (
@@ -25,50 +26,62 @@ from app.models.employee import Employee
 from app.schemas.employee import (
     EmployeeCreate,
     EmployeeUpdate,
-    EmployeeResponse
+    EmployeeResponse,
+    EmployeeCreateResponse,
+    EmployeeBulkCreateResponse,
 )
-from app.schemas.role import EmployeeRoleAssignmentCreate, RoleResponse
+from app.schemas.role import (
+    EmployeeRoleAssignmentCreate,
+    RoleResponse,
+)
 from app.services.employee_service import (
     create_employee,
     update_employee,
-    delete_employee
+    delete_employee,
+    bulk_insert_employees,
 )
 from app.services.rbac_assignment_service import (
     assign_employee_role,
     get_employee_roles,
     remove_employee_role,
 )
+from app.utils.excel_parser import read_excel_batches
 
 
 router = APIRouter(
     prefix="/employees",
-    tags=["Employees"]
+    tags=["Employees"],
 )
 
-from app.utils.excel_parser import read_excel_batches
-from app.services.employee_service import bulk_insert_employees
 
-
-@router.post("/upload-employees")
+# BULK CREATE EMPLOYEES
+@router.post(
+    "/upload-employees",
+    response_model=EmployeeBulkCreateResponse,
+)
 def upload_employees(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     _actor: Employee = Depends(require_permission("employee:create")),
 ):
-
     total_inserted = 0
+    generated_credentials = []
 
     try:
         if db.in_transaction():
             db.rollback()
+
         with db.begin():
             for batch in read_excel_batches(file.file):
-                bulk_insert_employees(db, batch)
+                batch_credentials = bulk_insert_employees(db, batch)
+
+                generated_credentials.extend(batch_credentials)
                 total_inserted += len(batch)
 
         return {
             "message": "Employees imported successfully",
-            "total_inserted": total_inserted
+            "total_inserted": total_inserted,
+            "credentials": generated_credentials,
         }
 
     except (ValueError, LookupError, BadZipFile) as error:
@@ -77,27 +90,27 @@ def upload_employees(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         ) from error
+
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Employee import contains conflicting records",
-        )
+        ) from None
+
     except Exception:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to import employees",
-        )
-
-
+        ) from None
 
 
 # CREATE EMPLOYEE
 @router.post(
     "/",
-    response_model=EmployeeResponse,
-    status_code=status.HTTP_201_CREATED
+    response_model=EmployeeCreateResponse,
+    status_code=status.HTTP_201_CREATED,
 )
 def create_employee_endpoint(
     employee_data: EmployeeCreate,
@@ -105,19 +118,31 @@ def create_employee_endpoint(
     _actor: Employee = Depends(require_permission("employee:create")),
 ):
     try:
-        return create_employee(db, employee_data)
+        employee, temporary_password = create_employee(
+            db,
+            employee_data,
+        )
+
+        employee_response = EmployeeResponse.model_validate(
+            employee
+        ).model_dump()
+
+        return {
+            **employee_response,
+            "temporary_password": temporary_password,
+        }
 
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=str(error)
-        )
+            detail=str(error),
+        ) from error
 
 
 # GET ALL EMPLOYEES
 @router.get(
     "/",
-    response_model=list[EmployeeResponse]
+    response_model=list[EmployeeResponse],
 )
 def get_all_employees_endpoint(
     db: Session = Depends(get_db),
@@ -135,7 +160,7 @@ def get_all_employees_endpoint(
 # GET EMPLOYEE BY ID
 @router.get(
     "/{employee_id}",
-    response_model=EmployeeResponse
+    response_model=EmployeeResponse,
 )
 def get_employee_by_id_endpoint(
     current_employee: Employee = Depends(
@@ -149,7 +174,7 @@ def get_employee_by_id_endpoint(
 # UPDATE EMPLOYEE
 @router.patch(
     "/{employee_id}",
-    response_model=EmployeeResponse
+    response_model=EmployeeResponse,
 )
 def patch_employee_endpoint(
     employee_id: UUID,
@@ -181,6 +206,7 @@ def _update_employee_endpoint(
         current_employee.employee_id,
         "Admin",
     )
+
     if not is_admin:
         if authorized_employee.employee_id != current_employee.employee_id:
             raise HTTPException(
@@ -188,7 +214,12 @@ def _update_employee_endpoint(
                 detail="Employee not found",
             )
 
-        privileged_fields = {"role_id", "status", "experience_years"}
+        privileged_fields = {
+            "role_ids",
+            "status",
+            "experience_years",
+        }
+
         if privileged_fields.intersection(
             employee_data.model_dump(exclude_unset=True)
         ):
@@ -201,13 +232,13 @@ def _update_employee_endpoint(
         employee = update_employee(
             db,
             employee_id,
-            employee_data
+            employee_data,
         )
 
         if employee is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Employee not found"
+                detail="Employee not found",
             )
 
         return employee
@@ -215,13 +246,13 @@ def _update_employee_endpoint(
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=str(error)
-        )
+            detail=str(error),
+        ) from error
 
 
 @router.put(
     "/{employee_id}",
-    response_model=EmployeeResponse
+    response_model=EmployeeResponse,
 )
 def update_employee_endpoint(
     employee_id: UUID,
@@ -244,7 +275,7 @@ def update_employee_endpoint(
 # DELETE EMPLOYEE
 @router.delete(
     "/{employee_id}",
-    status_code=status.HTTP_204_NO_CONTENT
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 def delete_employee_endpoint(
     employee_id: UUID,
@@ -260,16 +291,17 @@ def delete_employee_endpoint(
         if not deleted:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Employee not found"
+                detail="Employee not found",
             )
 
     except RuntimeError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=str(error)
-        )
+            detail=str(error),
+        ) from error
 
 
+# ASSIGN EMPLOYEE ROLE
 @router.post(
     "/{employee_id}/roles",
     response_model=RoleResponse,
@@ -290,11 +322,13 @@ def assign_employee_role_endpoint(
             employee_id,
             assignment.role_id,
         )
+
     except LookupError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
         ) from error
+
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -302,6 +336,7 @@ def assign_employee_role_endpoint(
         ) from error
 
 
+# GET EMPLOYEE ROLES
 @router.get(
     "/{employee_id}/roles",
     response_model=list[RoleResponse],
@@ -314,6 +349,7 @@ def get_employee_roles_endpoint(
 ):
     try:
         return get_employee_roles(db, employee_id)
+
     except LookupError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -321,6 +357,7 @@ def get_employee_roles_endpoint(
         ) from error
 
 
+# REMOVE EMPLOYEE ROLE
 @router.delete(
     "/{employee_id}/roles/{role_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -336,11 +373,13 @@ def remove_employee_role_endpoint(
 ):
     try:
         removed = remove_employee_role(db, employee_id, role_id)
+
     except LookupError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
         ) from error
+
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

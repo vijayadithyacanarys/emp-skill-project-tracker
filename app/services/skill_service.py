@@ -12,7 +12,8 @@ def create_skill(db: Session, skill_data: SkillCreate):
 
     existing_skill = db.scalar(
         select(Skill).where(
-            exact_string_equal(Skill.skill_name, skill_data.skill_name)
+            Skill.skill_name.collate("Latin1_General_100_BIN2")
+            == skill_data.skill_name
         )
     )
 

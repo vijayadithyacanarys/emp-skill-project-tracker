@@ -1,8 +1,9 @@
+
 from collections.abc import Callable
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Path, status
-from sqlalchemy import false, or_, select, true
+from sqlalchemy import false, literal, or_, select, true
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -40,8 +41,8 @@ def has_permission(
     employee_id: UUID,
     permission_name: str,
 ) -> bool:
-    permission_exists = (
-        select(1)
+    statement = (
+        select(literal(1))
         .select_from(EmployeeRole)
         .join(
             RolePermission,
@@ -55,9 +56,10 @@ def has_permission(
             EmployeeRole.employee_id == employee_id,
             Permission.name == permission_name,
         )
-        .exists()
+        .limit(1)
     )
-    return bool(db.scalar(select(permission_exists)))
+
+    return db.scalar(statement) is not None
 
 
 def ensure_permission(
@@ -110,28 +112,31 @@ def employee_scope_filter(
     current_employee: Employee,
 ) -> ColumnElement[bool]:
     role_names = _employee_role_names(db, current_employee.employee_id)
+
     if "Admin" in role_names:
         return true()
 
     scopes = []
+
     if "Manager" in role_names:
-        scopes.append(
-            select(1)
-            .select_from(EmployeeProjectAllocation)
+        manager_employee_ids = (
+            select(EmployeeProjectAllocation.employee_id)
             .join(
                 ProjectManager,
                 ProjectManager.project_id
                 == EmployeeProjectAllocation.project_id,
             )
             .where(
-                EmployeeProjectAllocation.employee_id == Employee.employee_id,
                 ProjectManager.manager_id == current_employee.employee_id,
             )
-            .exists()
         )
 
+        scopes.append(Employee.employee_id.in_(manager_employee_ids))
+
     if "Employee" in role_names:
-        scopes.append(Employee.employee_id == current_employee.employee_id)
+        scopes.append(
+            Employee.employee_id == current_employee.employee_id
+        )
 
     return or_(*scopes) if scopes else false()
 
@@ -141,32 +146,32 @@ def project_scope_filter(
     current_employee: Employee,
 ) -> ColumnElement[bool]:
     role_names = _employee_role_names(db, current_employee.employee_id)
+
     if "Admin" in role_names:
         return true()
 
     scopes = []
+
     if "Manager" in role_names:
-        scopes.append(
-            select(1)
-            .select_from(ProjectManager)
+        manager_project_ids = (
+            select(ProjectManager.project_id)
             .where(
-                ProjectManager.project_id == Project.project_id,
                 ProjectManager.manager_id == current_employee.employee_id,
             )
-            .exists()
         )
 
+        scopes.append(Project.project_id.in_(manager_project_ids))
+
     if "Employee" in role_names:
-        scopes.append(
-            select(1)
-            .select_from(EmployeeProjectAllocation)
+        employee_project_ids = (
+            select(EmployeeProjectAllocation.project_id)
             .where(
-                EmployeeProjectAllocation.project_id == Project.project_id,
                 EmployeeProjectAllocation.employee_id
                 == current_employee.employee_id,
             )
-            .exists()
         )
+
+        scopes.append(Project.project_id.in_(employee_project_ids))
 
     return or_(*scopes) if scopes else false()
 
@@ -176,19 +181,22 @@ def allocation_scope_filter(
     current_employee: Employee,
 ) -> ColumnElement[bool]:
     role_names = _employee_role_names(db, current_employee.employee_id)
+
     if "Admin" in role_names:
         return true()
 
     scopes = []
+
     if "Manager" in role_names:
-        scopes.append(
-            select(1).select_from(ProjectManager)
+        manager_project_ids = (
+            select(ProjectManager.project_id)
             .where(
-                ProjectManager.project_id
-                == EmployeeProjectAllocation.project_id,
                 ProjectManager.manager_id == current_employee.employee_id,
             )
-            .exists()
+        )
+
+        scopes.append(
+            EmployeeProjectAllocation.project_id.in_(manager_project_ids)
         )
 
     if "Employee" in role_names:
@@ -210,8 +218,10 @@ def get_employee_in_scope(
         .where(Employee.employee_id == employee_id)
         .where(employee_scope_filter(db, current_employee))
     )
+
     if employee is None:
         raise _not_found()
+
     return employee
 
 
@@ -225,8 +235,10 @@ def get_project_in_scope(
         .where(Project.project_id == project_id)
         .where(project_scope_filter(db, current_employee))
     )
+
     if project is None:
         raise _not_found()
+
     return project
 
 
@@ -240,8 +252,10 @@ def get_allocation_in_scope(
         .where(EmployeeProjectAllocation.allocation_id == allocation_id)
         .where(allocation_scope_filter(db, current_employee))
     )
+
     if allocation is None:
         raise _not_found()
+
     return allocation
 
 

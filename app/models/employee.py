@@ -99,10 +99,9 @@ class Employee(Base):
     )
 
     skills: Mapped[list["EmployeeSkill"]] = relationship(
-    back_populates="employee",
-    cascade="all, delete-orphan"
-)
-
+        back_populates="employee",
+        cascade="all, delete-orphan",
+    )
     project_allocations: Mapped[list["EmployeeProjectAllocation"]] = relationship(
         back_populates="employee",
         foreign_keys="EmployeeProjectAllocation.employee_id"
@@ -122,3 +121,10 @@ class Employee(Base):
         back_populates="assigner",
         foreign_keys="EmployeeAssignment.assigned_by",
     )
+
+    @property
+    def role_ids(self) -> list[int]:
+        return [
+            assignment.role_id
+            for assignment in self.employee_role_assignments
+        ]

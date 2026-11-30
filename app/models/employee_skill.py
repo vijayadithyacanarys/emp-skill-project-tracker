@@ -6,11 +6,18 @@ from sqlalchemy import (
     Numeric,
     Boolean,
     ForeignKey,
-    CheckConstraint
+    CheckConstraint,
+    Index,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.employee import Employee
+    from app.models.skill import Skill
 
 
 class EmployeeSkill(Base):
@@ -19,14 +26,14 @@ class EmployeeSkill(Base):
     __table_args__ = (
         CheckConstraint(
             "proficiency_level BETWEEN 1 AND 5",
-            name="check_proficiency_level"
+            name="check_proficiency_level",
         ),
         CheckConstraint(
             "years_of_experience >= 0",
-            name="check_skill_experience"
+            name="check_skill_experience",
         ),
+        Index("ix_employee_skills_skill_id", "skill_id"),
     )
-
     employee_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("employees.employee_id"),
         primary_key=True
@@ -54,16 +61,13 @@ class EmployeeSkill(Base):
         default=False
     )
 
-    employee = relationship(
-        "Employee",
-        back_populates="skills"
+    employee: Mapped["Employee"] = relationship(
+        back_populates="skills",
     )
 
-    skill = relationship(
-        "Skill",
-        back_populates="employees"
+    skill: Mapped["Skill"] = relationship(
+        back_populates="employees",
     )
-
     @property
     def skill_name(self) -> str:
         return self.skill.skill_name

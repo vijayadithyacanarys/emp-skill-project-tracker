@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, SecretStr, field_validator
+from pydantic import BaseModel, EmailStr, SecretStr, Field, field_validator
 
 from app.db_compat import (
     is_mssql_database_configured,
@@ -21,3 +21,7 @@ class LoginRequest(BaseModel):
 class AccessTokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+class ResetPasswordRequest(BaseModel):
+    current_password: SecretStr
+    new_password: SecretStr = Field(min_length=8)

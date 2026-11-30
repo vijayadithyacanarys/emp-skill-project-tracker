@@ -11,6 +11,10 @@ from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 from app.models.employee_skill import EmployeeSkill
 from app.models.employee_project_allocation import EmployeeProjectAllocation
 from app.models.employee_role import EmployeeRole
+import secrets
+
+from app.models.employee_credential import EmployeeCredential
+from app.utils.security import hashed_password
 
 
 # CREATE EMPLOYEE
@@ -20,59 +24,72 @@ def create_employee(db: Session, employee_data: EmployeeCreate):
         db.get_bind().dialect.name,
     )
 
-    # Check whether the role exists
-    role = db.get(Role, employee_data.role_id)
+    role_ids = employee_data.role_ids
 
-    if role is None:
-        raise ValueError("Role does not exist")
+    roles = db.scalars(
+        select(Role).where(Role.role_id.in_(role_ids))
+    ).all()
 
-    # Check whether email already exists
-    existing_employee = db.scalar(
-        select(Employee).where(
-            Employee.email == employee_data.email
+    existing_role_ids = {role.role_id for role in roles}
+    missing_role_ids = set(role_ids) - existing_role_ids
+
+    if missing_role_ids:
+        raise ValueError(
+            f"Role IDs do not exist: {sorted(missing_role_ids)}"
         )
+
+    existing_employee = db.scalar(
+        select(Employee).where(Employee.email == employee_data.email)
     )
 
     if existing_employee:
         raise ValueError("Email already registered")
 
+    temporary_password = secrets.token_urlsafe(16)
+
     new_employee = Employee(
         employee_id=uuid.uuid4(),
         name=employee_data.name,
         email=employee_data.email,
-        role_id=employee_data.role_id,
         experience_years=employee_data.experience_years,
-        status=employee_data.status
+        status=employee_data.status,
     )
 
     try:
         db.add(new_employee)
         db.flush()
+
+        new_employee.employee_role_assignments = [
+            EmployeeRole(role_id=role_id)
+            for role_id in role_ids
+        ]
+
         db.add(
-            EmployeeRole(
-                employee_id=new_employee.employee_id,
-                role_id=role.role_id,
+            EmployeeCredential(
+                emp_email=new_employee.email,
+                password_hash=hashed_password(temporary_password),
+                credential_version=uuid.uuid4(),
             )
         )
+
         db.commit()
         db.refresh(new_employee)
 
-        return new_employee
+        return new_employee, temporary_password
 
     except IntegrityError as error:
         db.rollback()
-        constraint = str(getattr(error.orig, "diag", "")).lower()
+
         message = str(error.orig).lower()
-        if "email" in constraint or "email" in message:
-            raise ValueError("Employee email already exists") from error
-        if "employee_roles" in constraint or "employee_roles" in message:
+
+        if "email" in message:
             raise ValueError(
-                "Unable to synchronize employee role assignment"
+                "Email already registered"
             ) from error
+
         raise ValueError(
             "Unable to create employee due to conflicting data"
         ) from error
-
 
 # GET ALL EMPLOYEES
 def get_all_employees(db: Session):
@@ -94,7 +111,6 @@ def update_employee(
     employee_id: uuid.UUID,
     employee_data: EmployeeUpdate
 ):
-
     employee = db.get(Employee, employee_id)
 
     if employee is None:
@@ -108,51 +124,50 @@ def update_employee(
             db.get_bind().dialect.name,
         )
 
-    if "role_id" in updates:
-        role = db.get(Role, updates["role_id"])
-        if role is None:
-            raise ValueError("Role does not exist")
-
-    if "email" in updates:
         existing_employee = db.scalar(
             select(Employee).where(
                 Employee.email == updates["email"],
                 Employee.employee_id != employee_id
             )
         )
+
         if existing_employee:
             raise ValueError("Email already registered")
 
-    for field, value in updates.items():
-        if field != "role_id":
-            setattr(employee, field, value)
+    # Validate role assignments before changing the employee
+    if "role_ids" in updates:
+        role_ids = updates.pop("role_ids")
 
-    if "role_id" in updates:
-        assignment = db.get(
-            EmployeeRole,
-            (employee_id, updates["role_id"]),
-        )
-        if assignment is None:
-            db.add(
-                EmployeeRole(
-                    employee_id=employee_id,
-                    role_id=updates["role_id"],
-                )
-            )
-            db.flush()
+        if role_ids is None:
+            raise ValueError("role_ids cannot be null")
 
-        role_ids = db.scalars(
-            select(EmployeeRole.role_id).where(
-                EmployeeRole.employee_id == employee_id
-            )
+        roles = db.scalars(
+            select(Role).where(Role.role_id.in_(role_ids))
         ).all()
-        if updates["role_id"] not in role_ids:
+
+        existing_role_ids = {role.role_id for role in roles}
+        missing_role_ids = set(role_ids) - existing_role_ids
+
+        if missing_role_ids:
             raise ValueError(
-                "Selected role could not be assigned to employee"
+                f"Role IDs do not exist: {sorted(missing_role_ids)}"
             )
-        employee.role_id = updates["role_id"]
+
+    else:
+        role_ids = None
 
     try:
+        # Update ordinary employee fields
+        for field, value in updates.items():
+            setattr(employee, field, value)
+
+        # Replace role assignments only when role_ids was supplied
+        if role_ids is not None:
+            employee.employee_role_assignments = [
+                EmployeeRole(role_id=role_id)
+                for role_id in role_ids
+            ]
+
         db.commit()
         db.refresh(employee)
 
@@ -160,18 +175,17 @@ def update_employee(
 
     except IntegrityError as error:
         db.rollback()
-        constraint = str(getattr(error.orig, "diag", "")).lower()
+
         message = str(error.orig).lower()
-        if "email" in constraint or "email" in message:
-            raise ValueError("Email already registered") from error
-        if "employee_roles" in constraint or "employee_roles" in message:
+
+        if "email" in message:
             raise ValueError(
-                "Unable to synchronize employee role assignment"
+                "Email already registered"
             ) from error
+
         raise ValueError(
             "Unable to update employee due to conflicting data"
         ) from error
-
 
 # DELETE EMPLOYEE
 def delete_employee(db: Session, employee_id: uuid.UUID):
@@ -213,93 +227,177 @@ def delete_employee(db: Session, employee_id: uuid.UUID):
             "Cannot delete employee because related records exist"
         )
 
+
 def bulk_insert_employees(db: Session, batch):
     dialect_name = db.get_bind().dialect.name
+
     records = []
     employee_roles = []
+    employee_credentials = []
+    generated_credentials = []
+
     batch_emails = set()
 
     for record in batch:
         record = dict(record)
+
         row_number = record.pop("_row_number", None)
         row_label = (
             f"Row {row_number}" if row_number is not None else "Excel row"
         )
 
+        # Validate employee name
         name = record.get("name")
-        if not isinstance(name, str) or len(name.strip()) < 2:
-            raise ValueError(f"{row_label}: name is required and must be at least 2 characters")
 
+        if not isinstance(name, str) or len(name.strip()) < 2:
+            raise ValueError(
+                f"{row_label}: name is required and must be at least 2 characters"
+            )
+
+        # Validate email
         email = record.get("email")
+
         if not isinstance(email, str) or not email.strip():
             raise ValueError(f"{row_label}: email is required")
+
         if dialect_name != "mssql":
             email = email.strip()
+
         try:
             validate_email_whitespace(email, dialect_name)
         except ValueError as error:
             raise ValueError(f"{row_label}: {error}") from error
 
         normalized_email = email.lower()
+
         if normalized_email in batch_emails:
             raise ValueError(
                 f"{row_label}: duplicate email '{email}' in upload"
             )
+
         batch_emails.add(normalized_email)
 
         existing_employee = db.scalar(
-            select(Employee.employee_id).where(Employee.email == email)
+            select(Employee.employee_id).where(
+                Employee.email == email
+            )
         )
+
         if existing_employee is not None:
             raise ValueError(
                 f"{row_label}: email '{email}' is already registered"
             )
 
+        # Validate status
         record_status = record.get("status", "active")
+
         if record_status not in ("active", "inactive"):
             raise ValueError(
-                f"{row_label}: invalid employee status '{record_status}'. "
-                "Expected 'active' or 'inactive'"
+                f"{row_label}: invalid employee status '{record_status}'"
             )
-        try:
-            role_id = int(record.get("role_id"))
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"{row_label}: role_id must be an integer"
-            ) from None
 
-        role = db.get(Role, role_id)
-        if role is None:
+        # Parse comma-separated role IDs
+        raw_role_ids = record.get("role_ids")
+
+        if not isinstance(raw_role_ids, str) or not raw_role_ids.strip():
             raise ValueError(
-                f"{row_label}: role_id {role_id} does not exist"
+                f"{row_label}: role_ids is required. "
+                "Example: 1,2,3"
             )
 
         try:
-            experience_years = float(record.get("experience_years", 0))
-        except (TypeError, ValueError):
+            role_ids = [
+                int(role_id.strip())
+                for role_id in raw_role_ids.split(",")
+            ]
+        except ValueError:
             raise ValueError(
-                f"{row_label}: experience_years must be numeric"
+                f"{row_label}: role_ids must contain comma-separated integers"
             ) from None
+
+        if not role_ids:
+            raise ValueError(
+                f"{row_label}: at least one role ID is required"
+            )
+
+        if len(role_ids) != len(set(role_ids)):
+            raise ValueError(
+                f"{row_label}: duplicate role IDs are not allowed"
+            )
+
+        # Validate that all requested roles exist
+        existing_role_ids = set(
+            db.scalars(
+                select(Role.role_id).where(
+                    Role.role_id.in_(role_ids)
+                )
+            ).all()
+        )
+
+        missing_role_ids = set(role_ids) - existing_role_ids
+
+        if missing_role_ids:
+            raise ValueError(
+                f"{row_label}: role IDs do not exist: "
+                f"{sorted(missing_role_ids)}"
+            )
+
+        # Validate experience
+        raw_experience = record.get("experience_years")
+
+        if raw_experience is None or raw_experience == "":
+            experience_years = 0
+        else:
+            try:
+                experience_years = float(raw_experience)
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"{row_label}: experience_years must be numeric"
+                ) from None
+
         if experience_years < 0:
             raise ValueError(
                 f"{row_label}: experience_years must be non-negative"
             )
 
+        # Generate employee ID and temporary password
         employee_id = uuid.uuid4()
-        record["name"] = name.strip()
-        record["email"] = email
-        record["status"] = record_status
-        record["role_id"] = role_id
-        record["experience_years"] = experience_years
-        record["employee_id"] = employee_id
-        records.append(record)
-        employee_roles.append(
-            {
+        temporary_password = secrets.token_urlsafe(16)
+
+        # Prepare employee record
+        records.append({
+            "employee_id": employee_id,
+            "name": name.strip(),
+            "email": email,
+            "experience_years": experience_years,
+            "status": record_status,
+        })
+
+        # Prepare employee-role association records
+        for role_id in role_ids:
+            employee_roles.append({
                 "employee_id": employee_id,
                 "role_id": role_id,
-            }
-        )
+            })
 
+        # Prepare hashed employee credential
+        employee_credentials.append({
+            "emp_email": email,
+            "password_hash": hashed_password(temporary_password),
+            "credential_version": uuid.uuid4(),
+        })
+
+        # Keep raw password only for the API response
+        generated_credentials.append({
+            "email": email,
+            "temporary_password": temporary_password,
+        })
+
+    # Insert employees, roles, and credentials.
+    # The calling route manages the transaction.
     if records:
         db.execute(insert(Employee), records)
         db.execute(insert(EmployeeRole), employee_roles)
+        db.execute(insert(EmployeeCredential), employee_credentials)
+
+    return generated_credentials

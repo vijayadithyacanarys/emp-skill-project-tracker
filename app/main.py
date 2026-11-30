@@ -34,10 +34,3 @@ app.include_router(module_router)
 
 from app.routes.assignment import router as assignment_router
 app.include_router(assignment_router)
-
-
-@app.get("/")
-def home():
-    return {"message": "Employee Management API is running"}
-
-

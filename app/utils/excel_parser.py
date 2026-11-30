@@ -13,7 +13,7 @@ def read_excel_batches(file, batch_size=1000):
 
         rows = sheet.iter_rows(values_only=True)
 
-        coloumn = ['name','email','role_id','experience_years','status']
+        coloumn = ['name','email','role_ids','experience_years','status']
         batch = []
         first_row = True
 

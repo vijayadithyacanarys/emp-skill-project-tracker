@@ -61,9 +61,9 @@ class EmployeeProjectAllocation(Base):
         nullable=False
     )
 
-    assigned_by: Mapped[uuid.UUID | None] = mapped_column(
+    assigned_by: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("employees.employee_id"),
-        nullable=False
+        nullable=False,
     )
 
     status: Mapped[str] = mapped_column(
@@ -91,7 +91,7 @@ class EmployeeProjectAllocation(Base):
         back_populates="allocations"
     )
 
-    assigner: Mapped["Employee | None"] = relationship(
+    assigner: Mapped["Employee"] = relationship(
         back_populates="assigned_project_allocations",
         foreign_keys=[assigned_by]
     )

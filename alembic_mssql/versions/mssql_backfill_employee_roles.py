@@ -58,6 +58,15 @@ def upgrade() -> None:
           );
         """
     )
+        # Remove the legacy single-role relationship.
+        # Remove the legacy single-role relationship.
+    op.drop_constraint(
+        "FK__employees__role___59FA5E80",
+        "employees",
+        type_="foreignkey",
+    )
+
+    op.drop_column("employees", "role_id")
 
 
 def downgrade() -> None:

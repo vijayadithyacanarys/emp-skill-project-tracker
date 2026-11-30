@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, true
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -17,8 +17,9 @@ class ProjectRequiredSkill(Base):
     __table_args__ = (
         CheckConstraint(
             "minimum_proficiency BETWEEN 1 AND 5",
-            name="check_project_skill_minimum_proficiency"
+            name="check_project_skill_minimum_proficiency",
         ),
+        Index("ix_project_required_skills_skill_id", "skill_id"),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(

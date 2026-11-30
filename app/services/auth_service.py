@@ -86,10 +86,11 @@ def authenticate_employee(
 def rotate_employee_credential(
     db: Session,
     employee_email: str,
-    password: str,
-) -> EmployeeCredential:
-    if not password:
-        raise ValueError("Password must not be empty")
+    current_password: str,
+    new_password: str,
+) -> None:
+    if not current_password or not new_password:
+        raise ValueError("Passwords must not be empty")
 
     validate_email_whitespace(
         employee_email,
@@ -97,16 +98,18 @@ def rotate_employee_credential(
     )
 
     credential = db.get(EmployeeCredential, employee_email)
+
     if credential is None:
         raise LookupError("Employee credentials not found")
 
-    credential.password_hash = hashed_password(password)
+    if not verify_password(current_password, credential.password_hash):
+        raise ValueError("Current password is incorrect")
+
+    credential.password_hash = hashed_password(new_password)
     credential.credential_version = uuid.uuid4()
 
     try:
         db.commit()
-        db.refresh(credential)
-        return credential
     except IntegrityError:
         db.rollback()
         raise

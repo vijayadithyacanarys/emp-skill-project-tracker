@@ -1,7 +1,7 @@
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, Uuid, false
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, Uuid, false,UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -18,6 +18,11 @@ class QuestionChoice(Base):
         CheckConstraint(
             "choice_order > 0",
             name="check_question_choice_order_positive",
+        ),
+        UniqueConstraint(
+        "question_id",
+        "choice_order",
+        name="uq_question_choices_question_order",
         ),
     )
 

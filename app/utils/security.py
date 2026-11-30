@@ -47,7 +47,7 @@ def create_access_token(
     credential_version: uuid.UUID,
 ) -> str:
     secret, algorithm = _jwt_config()
-    expiry = datetime.now(timezone.utc) + timedelta(minutes=15)
+    expiry = datetime.now(timezone.utc) + timedelta(minutes=1000)
 
     claims = {
         "exp": expiry,

@@ -1,7 +1,13 @@
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, Uuid
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -23,6 +29,11 @@ class AssignmentQuestion(Base):
         CheckConstraint(
             "marks > 0",
             name="check_assignment_question_marks_positive",
+        ),
+        UniqueConstraint(
+        "assignment_id",
+        "question_order",
+        name="uq_assignment_questions_assignment_order",
         ),
     )
 

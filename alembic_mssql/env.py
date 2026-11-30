@@ -1,3 +1,4 @@
+
 import os
 from logging.config import fileConfig
 
@@ -10,8 +11,10 @@ config = context.config
 
 load_dotenv()
 database_url = os.getenv("DATABASE_URL")
+
 if not database_url:
     raise RuntimeError("DATABASE_URL must be set for MSSQL migrations")
+
 if make_url(database_url).drivername != "mssql+pyodbc":
     raise RuntimeError("MSSQL migrations require DATABASE_URL=mssql+pyodbc")
 
@@ -27,6 +30,14 @@ target_metadata = Base.metadata
 version_table = "alembic_version_mssql"
 
 
+def include_object(object, name, type_, reflected, compare_to):
+    # Ignore index differences during autogeneration.
+    if type_ == "index":
+        return False
+
+    return True
+
+
 def run_migrations_offline() -> None:
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
@@ -34,6 +45,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
+        include_object=include_object,
         version_table=version_table,
     )
 
@@ -53,6 +65,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
+            include_object=include_object,
             version_table=version_table,
         )
 

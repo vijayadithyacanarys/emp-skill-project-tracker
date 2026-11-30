@@ -22,6 +22,10 @@ class Project(Base):
             "start_date IS NULL OR end_date IS NULL OR end_date >= start_date",
             name="check_project_date_range"
         ),
+        CheckConstraint(
+    "status IN ('planned', 'active', 'completed', 'cancelled')",
+    name="ck_projects_status",
+),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(

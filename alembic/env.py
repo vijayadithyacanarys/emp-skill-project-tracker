@@ -18,11 +18,8 @@ load_dotenv()
 
 database_url = os.getenv("DATABASE_URL")
 if not database_url:
-    raise RuntimeError("DATABASE_URL must be set for PostgreSQL migrations")
-if make_url(database_url).get_backend_name() != "postgresql":
-    raise RuntimeError(
-        "PostgreSQL migrations require a PostgreSQL DATABASE_URL"
-    )
+    raise RuntimeError("DATABASE_URL must be set for migrations")
+
 
 config.set_main_option(
     "sqlalchemy.url",

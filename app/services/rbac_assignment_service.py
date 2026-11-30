@@ -25,34 +25,25 @@ def assign_employee_role(
         raise LookupError("Role not found")
 
     assignment_key = (employee_id, role_id)
+
     if db.get(EmployeeRole, assignment_key) is not None:
         raise ValueError("Role is already assigned to employee")
 
     try:
-        employee = db.get(Employee, employee_id)
-        existing_assignments = db.scalars(
-            select(EmployeeRole.role_id).where(
-                EmployeeRole.employee_id == employee_id
+        db.add(
+            EmployeeRole(
+                employee_id=employee_id,
+                role_id=role_id,
             )
-        ).all()
-
-        db.add(EmployeeRole(employee_id=employee_id, role_id=role_id))
-        db.flush()
-        resulting_role_ids = db.scalars(
-            select(EmployeeRole.role_id).where(
-                EmployeeRole.employee_id == employee_id
-            )
-        ).all()
-        if employee.role_id not in resulting_role_ids:
-            employee.role_id = min(resulting_role_ids)
-        elif not existing_assignments:
-            employee.role_id = role_id
+        )
         db.commit()
         return role
+
     except IntegrityError as error:
         db.rollback()
-        raise ValueError("Role is already assigned to employee") from error
-
+        raise ValueError(
+            "Role is already assigned to employee"
+        ) from error
 
 def remove_employee_role(
     db: Session,
@@ -66,36 +57,34 @@ def remove_employee_role(
         raise LookupError("Role not found")
 
     assignment = db.get(EmployeeRole, (employee_id, role_id))
+
     if assignment is None:
         return False
 
-    remaining_role_ids = db.scalars(
-        select(EmployeeRole.role_id).where(
+    remaining_role_count = db.scalar(
+        select(EmployeeRole.role_id)
+        .where(
             EmployeeRole.employee_id == employee_id,
             EmployeeRole.role_id != role_id,
         )
-    ).all()
-    if not remaining_role_ids:
+        .limit(1)
+    )
+
+    if remaining_role_count is None:
         raise ValueError(
             "Employee must retain at least one role"
         )
 
     try:
         db.delete(assignment)
-        db.flush()
-        employee = db.get(Employee, employee_id)
-        if employee.role_id == role_id:
-            employee.role_id = min(remaining_role_ids)
-        elif employee.role_id not in remaining_role_ids:
-            employee.role_id = min(remaining_role_ids)
         db.commit()
         return True
+
     except IntegrityError as error:
         db.rollback()
         raise RuntimeError(
             "Unable to remove employee role because of conflicting data"
         ) from error
-
 
 def get_employee_roles(db: Session, employee_id: UUID) -> list[Role]:
     if db.get(Employee, employee_id) is None:
@@ -122,14 +111,14 @@ def assign_project_manager(
         raise LookupError("Employee not found")
 
     manager_role = db.scalar(
-        select(EmployeeRole.employee_id)
-        .join(Role, Role.role_id == EmployeeRole.role_id)
-        .where(
-            EmployeeRole.employee_id == manager_id,
-            exact_string_equal(Role.role_name, "Manager"),
-        )
-        .limit(1)
+    select(EmployeeRole.employee_id)
+    .join(Role, Role.role_id == EmployeeRole.role_id)
+    .where(
+        EmployeeRole.employee_id == manager_id,
+        Role.role_name == "Manager",
     )
+    .limit(1)
+)
     if manager_role is None:
         raise ValueError("Employee must have the Manager role")
 
