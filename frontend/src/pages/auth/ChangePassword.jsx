@@ -62,7 +62,7 @@ export function ChangePassword() {
   }
 
   return (
-    <main className="auth-page">
+    <div className="auth-page auth-page--embedded">
       <section
         className="auth-card"
         aria-labelledby="change-password-heading"
@@ -150,6 +150,6 @@ export function ChangePassword() {
           </div>
         </form>
       </section>
-    </main>
+    </div>
   )
 }

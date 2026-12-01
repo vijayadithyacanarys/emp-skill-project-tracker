@@ -6,31 +6,39 @@ import {
   setStoredAccessToken,
   setUnauthorizedHandler,
 } from '../api/axiosInstance'
+import { getEmployeeById, getEmployeeRoles } from '../api/employeeApi'
 import { AuthContext } from './authContextObject'
 
-function isJwtStructurallyValidAndUnexpired(token) {
+function parseJwtPayload(token) {
   if (!token || typeof token !== 'string') {
-    return false
+    return null
   }
 
   const parts = token.split('.')
   if (parts.length !== 3) {
-    return false
+    return null
   }
 
   try {
     const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
     const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
-    const payload = JSON.parse(atob(padded))
-
-    if (!payload.sub || !payload.credential_version || typeof payload.exp !== 'number') {
-      return false
-    }
-
-    return Date.now() < payload.exp * 1000
+    return JSON.parse(atob(padded))
   } catch {
+    return null
+  }
+}
+
+function isJwtStructurallyValidAndUnexpired(token) {
+  const payload = parseJwtPayload(token)
+  if (!payload || !payload.sub || !payload.credential_version || typeof payload.exp !== 'number') {
     return false
   }
+  return Date.now() < payload.exp * 1000
+}
+
+function getTokenSubject(token) {
+  const payload = parseJwtPayload(token)
+  return typeof payload?.sub === 'string' ? payload.sub : null
 }
 
 function loadInitialToken() {
@@ -48,10 +56,54 @@ function loadInitialToken() {
 export function AuthProvider({ children }) {
   const [accessToken, setAccessToken] = useState(() => loadInitialToken())
   const [authNotice, setAuthNotice] = useState(null)
+  const [currentUser, setCurrentUser] = useState(null)
+  const [currentUserRoles, setCurrentUserRoles] = useState([])
   const hasTokenRef = useRef(Boolean(accessToken))
 
   useEffect(() => {
     hasTokenRef.current = Boolean(accessToken)
+  }, [accessToken])
+
+  useEffect(() => {
+    if (!accessToken) {
+      return
+    }
+
+    const employeeId = getTokenSubject(accessToken)
+    if (!employeeId) {
+      return
+    }
+
+    let cancelled = false
+
+    async function loadSessionIdentity() {
+      const [profileResult, rolesResult] = await Promise.allSettled([
+        getEmployeeById(employeeId),
+        getEmployeeRoles(employeeId),
+      ])
+
+      if (cancelled) {
+        return
+      }
+
+      if (profileResult.status === 'fulfilled') {
+        setCurrentUser(profileResult.value)
+      } else {
+        setCurrentUser(null)
+      }
+
+      if (rolesResult.status === 'fulfilled' && Array.isArray(rolesResult.value)) {
+        setCurrentUserRoles(rolesResult.value)
+      } else {
+        setCurrentUserRoles([])
+      }
+    }
+
+    loadSessionIdentity()
+
+    return () => {
+      cancelled = true
+    }
   }, [accessToken])
 
   const clearAuthNotice = useCallback(() => {
@@ -61,6 +113,8 @@ export function AuthProvider({ children }) {
   const logout = useCallback((notice = null) => {
     clearStoredAccessToken()
     setAccessToken(null)
+    setCurrentUser(null)
+    setCurrentUserRoles([])
     setAuthNotice(notice)
   }, [])
 
@@ -70,6 +124,8 @@ export function AuthProvider({ children }) {
         return
       }
       setAccessToken(null)
+      setCurrentUser(null)
+      setCurrentUserRoles([])
       setAuthNotice({
         type: 'error',
         text: 'Your session has expired or is invalid. Please sign in again.',
@@ -105,6 +161,8 @@ export function AuthProvider({ children }) {
 
     clearStoredAccessToken()
     setAccessToken(null)
+    setCurrentUser(null)
+    setCurrentUserRoles([])
     setAuthNotice({
       type: 'success',
       text: data?.message || 'Password updated successfully. Please log in again.',
@@ -116,13 +174,24 @@ export function AuthProvider({ children }) {
     () => ({
       accessToken,
       isAuthenticated: Boolean(accessToken),
+      currentUser,
+      currentUserRoles,
       authNotice,
       clearAuthNotice,
       login,
       logout,
       changePassword,
     }),
-    [accessToken, authNotice, clearAuthNotice, login, logout, changePassword],
+    [
+      accessToken,
+      currentUser,
+      currentUserRoles,
+      authNotice,
+      clearAuthNotice,
+      login,
+      logout,
+      changePassword,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

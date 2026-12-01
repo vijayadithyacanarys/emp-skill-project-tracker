@@ -1,0 +1,32 @@
+.search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+.search-bar__input {
+  height: 2.375rem;
+  padding-right: 3.5rem;
+  font-size: 0.875rem;
+}
+
+.search-bar__clear {
+  position: absolute;
+  right: 0.5rem;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0.25rem 0.375rem;
+  border-radius: var(--radius-sm);
+}
+
+.search-bar__clear:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-muted);
+}

@@ -58,10 +58,22 @@ export function extractApiErrorMessage(error) {
       : 'Authentication failed. Please sign in again.'
   }
 
+  if (status === 403) {
+    return typeof detail === 'string' && detail.trim()
+      ? detail
+      : 'You do not have permission to perform this action.'
+  }
+
   if (status === 404) {
     return typeof detail === 'string' && detail.trim()
       ? detail
       : 'The requested resource was not found.'
+  }
+
+  if (status === 409) {
+    return typeof detail === 'string' && detail.trim()
+      ? detail
+      : 'This action conflicts with existing records.'
   }
 
   if (status >= 500) {

@@ -59,3 +59,18 @@
 .btn--ghost:hover:not(:disabled) {
   background-color: var(--color-primary-soft);
 }
+
+.btn--danger {
+  background-color: var(--color-danger);
+  color: #ffffff;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.btn--sm {
+  height: 2.125rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+}

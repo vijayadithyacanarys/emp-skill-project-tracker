@@ -1,0 +1,20 @@
+.filter-dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-dropdown__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.filter-dropdown__select {
+  width: auto;
+  min-width: 9.5rem;
+  height: 2.375rem;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+}

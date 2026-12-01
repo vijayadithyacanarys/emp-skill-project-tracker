@@ -4,6 +4,7 @@ import './Button.css'
 export function Button({
   type = 'button',
   variant = 'primary',
+  size = 'md',
   loading = false,
   disabled = false,
   fullWidth = false,
@@ -14,6 +15,7 @@ export function Button({
   const classes = [
     'btn',
     `btn--${variant}`,
+    size === 'sm' ? 'btn--sm' : '',
     fullWidth ? 'btn--full' : '',
     className,
   ]

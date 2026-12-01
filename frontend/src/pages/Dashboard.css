@@ -1,28 +1,112 @@
-.dashboard-page {
-  min-height: 100svh;
+.dashboard-home {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
-.dashboard-card {
-  width: 100%;
-  max-width: 30rem;
+.dashboard-loading,
+.dashboard-refreshing {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.dashboard-loading {
+  justify-content: center;
+  min-height: 12rem;
   padding: 2rem;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+  border-radius: var(--radius-md);
 }
 
-.dashboard-header {
+.dashboard-loading p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.dashboard-refreshing {
+  font-size: 0.8125rem;
+}
+
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+}
+
+.dashboard-breakdowns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.dashboard-section {
+  min-width: 0;
+}
+
+.dashboard-section__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.dashboard-section__unavailable {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.dashboard-status-list {
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.dashboard-status-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dashboard-status-list__item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.dashboard-status-list__label {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  text-transform: capitalize;
+}
+
+.dashboard-status-list__count {
+  min-width: 2rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: right;
+  color: var(--color-text-primary);
+}
+
+.dashboard-account-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-account-card__description {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
 }
 
 .dashboard-actions {
@@ -32,15 +116,25 @@
 }
 
 .dashboard-link-btn {
-  flex: 1 1 11rem;
+  flex: 0 1 auto;
 }
 
 @media (max-width: 480px) {
-  .dashboard-card {
-    padding: 1.5rem;
+  .dashboard-breakdowns {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-account-card {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .dashboard-actions {
     flex-direction: column;
+  }
+
+  .dashboard-link-btn,
+  .dashboard-actions .btn {
+    width: 100%;
   }
 }
