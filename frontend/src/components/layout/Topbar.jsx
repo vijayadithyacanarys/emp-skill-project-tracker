@@ -4,11 +4,27 @@ import { Button } from '../common/Button'
 import './Topbar.css'
 
 const ROUTE_TITLES = [
+  { prefix: '/employee/dashboard', title: 'Employee Dashboard' },
+  { prefix: '/employee/profile', title: 'My Profile' },
+  { prefix: '/employee/projects/', title: 'Project Details' },
+  { prefix: '/employee/projects', title: 'My Projects' },
+  { prefix: '/employee/allocations', title: 'My Allocations' },
+  { prefix: '/employee/skills', title: 'My Skills' },
+  { prefix: '/employee/training', title: 'My Training' },
+  { prefix: '/employee/assessments', title: 'My Assessments' },
+  { prefix: '/manager/dashboard', title: 'Manager Dashboard' },
+  { prefix: '/manager/projects/', title: 'Project Details' },
+  { prefix: '/manager/projects', title: 'My Projects' },
+  { prefix: '/manager/team', title: 'My Team' },
+  { prefix: '/manager/utilization', title: 'Team Utilization' },
+  { prefix: '/manager/allocations', title: 'Allocations' },
+  { prefix: '/manager/training', title: 'Training & Assessments' },
   { prefix: '/dashboard', title: 'Overview' },
   { prefix: '/employees', title: 'Employees' },
   { prefix: '/roles', title: 'Roles' },
   { prefix: '/skills', title: 'Skills' },
   { prefix: '/employee-skills', title: 'Employee Skills' },
+  { prefix: '/projects/', title: 'Project Details' },
   { prefix: '/projects', title: 'Projects' },
   { prefix: '/allocations', title: 'Allocations' },
   { prefix: '/training-modules', title: 'Training Modules' },
@@ -22,7 +38,14 @@ function getPageTitle(pathname) {
 }
 
 export function Topbar({ onMenuToggle }) {
-  const { currentUser, currentUserRoles, logout } = useAuth()
+  const {
+    currentUser,
+    currentUserRoles,
+    isAdmin,
+    isManager,
+    workspaceRole,
+    logout,
+  } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -30,7 +53,13 @@ export function Topbar({ onMenuToggle }) {
   const roleLabel =
     currentUserRoles.length > 0
       ? currentUserRoles.map((role) => role.role_name).join(', ')
-      : ''
+      : isAdmin
+        ? 'Admin'
+        : isManager
+          ? 'Manager'
+          : workspaceRole === 'employee'
+            ? 'Employee'
+            : 'Workspace unverified'
 
   const handleLogout = () => {
     logout({
@@ -56,7 +85,7 @@ export function Topbar({ onMenuToggle }) {
 
       <div className="topbar__right">
         <div className="topbar__user">
-          {currentUser ? (
+          {currentUser?.name || currentUser?.email ? (
             <>
               <span className="topbar__user-name">{currentUser.name}</span>
               <span className="topbar__user-meta">
@@ -65,7 +94,9 @@ export function Topbar({ onMenuToggle }) {
               </span>
             </>
           ) : (
-            <span className="topbar__user-meta">Authenticated session</span>
+            <span className="topbar__user-meta">
+              Authenticated session ({roleLabel})
+            </span>
           )}
         </div>
 

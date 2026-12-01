@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/common/Button'
 import { Input } from '../../components/common/Input'
 import { PasswordInput } from '../../components/common/PasswordInput'
@@ -13,7 +13,6 @@ const FORGOT_PASSWORD_MESSAGE =
 export function Login() {
   const { login, authNotice, clearAuthNotice } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
 
   const [formValues, setFormValues] = useState({
     email: '',
@@ -58,10 +57,7 @@ export function Login() {
 
     try {
       await login(formValues)
-      const requestedPath = location.state?.from?.pathname
-      const targetPath =
-        requestedPath && requestedPath !== '/login' ? requestedPath : '/dashboard'
-      navigate(targetPath, { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (error) {
       setApiError(
         error?.userMessage ||

@@ -1,4 +1,7 @@
 import axiosInstance from './axiosInstance'
+import { getEmployeeAllocations } from './allocationApi'
+import { getEmployeeSkills } from './employeeSkillApi'
+import { getEmployeeRoles, getRoles } from './roleApi'
 
 async function getList(endpoint) {
   const response = await axiosInstance.get(endpoint)
@@ -8,6 +11,8 @@ async function getList(endpoint) {
   return response.data
 }
 
+export { getEmployeeAllocations, getEmployeeRoles, getEmployeeSkills, getRoles }
+
 export async function getEmployees() {
   return getList('/employees/')
 }
@@ -15,22 +20,6 @@ export async function getEmployees() {
 export async function getEmployeeById(employeeId) {
   const response = await axiosInstance.get(`/employees/${employeeId}`)
   return response.data
-}
-
-export async function getRoles() {
-  return getList('/roles/')
-}
-
-export async function getEmployeeRoles(employeeId) {
-  return getList(`/employees/${employeeId}/roles`)
-}
-
-export async function getEmployeeSkills(employeeId) {
-  return getList(`/employees/${employeeId}/skills/`)
-}
-
-export async function getEmployeeAllocations(employeeId) {
-  return getList(`/allocations/employees/${employeeId}`)
 }
 
 export async function createEmployee(employeeData) {

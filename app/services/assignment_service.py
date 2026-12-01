@@ -48,7 +48,7 @@ def get_all_assignments(
 ) -> list[Assignment]:
     statement = select(Assignment)
     if is_active is not None:
-        statement = statement.where(Assignment.is_active.is_(is_active))
+        statement = statement.where(Assignment.is_active == is_active)
     return db.scalars(
         statement.order_by(Assignment.title, Assignment.assignment_id)
     ).all()

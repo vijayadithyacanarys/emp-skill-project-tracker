@@ -50,7 +50,7 @@ def get_all_modules(
     if skill_id is not None:
         statement = statement.where(Module.skill_id == skill_id)
     if is_active is not None:
-        statement = statement.where(Module.is_active.is_(is_active))
+        statement = statement.where(Module.is_active == True)
 
     return db.scalars(
         statement.order_by(Module.module_name, Module.module_id)
@@ -189,15 +189,15 @@ def get_active_modules_for_employee_skill_gaps(
         )
         .distinct()
     )
+
     return db.scalars(
         select(Module)
         .where(
-            Module.is_active.is_(True),
+            Module.is_active == True,
             Module.skill_id.in_(gap_skill_ids),
         )
         .order_by(Module.module_name)
     ).all()
-
 
 def get_active_modules_for_manager(db: Session) -> list[Module]:
     return get_active_modules(db)

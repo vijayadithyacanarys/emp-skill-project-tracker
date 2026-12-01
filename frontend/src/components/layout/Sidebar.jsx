@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import './Sidebar.css'
 
-const MAIN_NAV_ITEMS = [
+const ADMIN_NAV_ITEMS = [
   { to: '/dashboard', label: 'Overview' },
   { to: '/employees', label: 'Employees' },
   { to: '/roles', label: 'Roles' },
@@ -15,8 +15,39 @@ const MAIN_NAV_ITEMS = [
 ]
 
 export function Sidebar({ isOpen, onClose }) {
-  const { logout } = useAuth()
+  const { isAdmin, isManager, capabilities, logout } = useAuth()
   const navigate = useNavigate()
+
+  const navItems = isAdmin
+    ? ADMIN_NAV_ITEMS
+    : isManager
+      ? [
+          { to: '/manager/dashboard', label: 'Dashboard' },
+          ...(capabilities.projects
+            ? [{ to: '/manager/projects', label: 'My Projects' }]
+            : []),
+          ...(capabilities.employees
+            ? [{ to: '/manager/team', label: 'My Team' }]
+            : []),
+          ...(capabilities.allocations
+            ? [
+                { to: '/manager/utilization', label: 'Team Utilization' },
+                { to: '/manager/allocations', label: 'Allocations' },
+              ]
+            : []),
+          ...(capabilities.trainingModules || capabilities.trainingAssessments
+            ? [{ to: '/manager/training', label: 'Training & Assessments' }]
+            : []),
+        ]
+      : [
+          { to: '/employee/dashboard', label: 'Dashboard' },
+          { to: '/employee/profile', label: 'My Profile' },
+          { to: '/employee/projects', label: 'My Projects' },
+          { to: '/employee/allocations', label: 'My Allocations' },
+          { to: '/employee/skills', label: 'My Skills' },
+          { to: '/employee/training', label: 'My Training' },
+          { to: '/employee/assessments', label: 'My Assessments' },
+        ]
 
   const handleLogout = () => {
     onClose()
@@ -54,7 +85,7 @@ export function Sidebar({ isOpen, onClose }) {
 
         <nav className="sidebar__nav">
           <ul className="sidebar__list">
-            {MAIN_NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
