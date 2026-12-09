@@ -76,7 +76,7 @@ def get_active_modules_by_skill(db: Session, skill_id: int) -> list[Module]:
         select(Module)
         .where(
             Module.skill_id == skill_id,
-            Module.is_active.is_(True),
+            Module.is_active == True
         )
         .order_by(Module.module_name)
     ).all()

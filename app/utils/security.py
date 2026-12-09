@@ -9,29 +9,11 @@ load_dotenv()
 
 
 password_hash = PasswordHash.recommended()
-MIN_SECRET_LENGTH = 32
-SUPPORTED_ALGORITHMS = frozenset({"HS256", "HS384", "HS512"})
 
 
 class JWTConfigurationError(RuntimeError):
     pass
 
-
-def _jwt_config() -> tuple[str, str]:
-    secret = os.getenv("SECRET_KEY")
-    algorithm = os.getenv("ALGORITHM")
-
-    if not secret:
-        raise JWTConfigurationError("JWT SECRET_KEY is not configured")
-    if len(secret.strip()) < MIN_SECRET_LENGTH:
-        raise JWTConfigurationError(
-            f"JWT SECRET_KEY must be at least {MIN_SECRET_LENGTH} characters"
-        )
-    if algorithm not in SUPPORTED_ALGORITHMS:
-        raise JWTConfigurationError(
-            "JWT ALGORITHM must be one of HS256, HS384, or HS512"
-        )
-    return secret, algorithm
 
 
 def hashed_password(password: str) -> str:
@@ -46,7 +28,8 @@ def create_access_token(
     user_id: uuid.UUID,
     credential_version: uuid.UUID,
 ) -> str:
-    secret, algorithm = _jwt_config()
+    secret = os.getenv("SECRET_KEY")
+    algorithm = os.getenv("ALGORITHM")
     expiry = datetime.now(timezone.utc) + timedelta(minutes=1000)
 
     claims = {
@@ -58,14 +41,10 @@ def create_access_token(
 
 
 def verify_access_token(token: str) -> dict:
-    secret, algorithm = _jwt_config()
+    secret = os.getenv("SECRET_KEY")
+    algorithm = os.getenv("ALGORITHM")
     return jwt.decode(
         token,
         secret,
-        algorithms=[algorithm],
-        options={
-            "require": ["exp", "sub", "credential_version"],
-            "verify_exp": True,
-            "verify_signature": True,
-        },
+        algorithms=[algorithm]
     )

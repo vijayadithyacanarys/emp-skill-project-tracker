@@ -1,3 +1,4 @@
 .env
 alembic.ini
 .venv
+secure_data/employee_credentials.xlsx

@@ -12,16 +12,10 @@ from app.models.employee_credential import EmployeeCredential
 from app.utils.security import verify_access_token
 from app.utils.security import JWTConfigurationError
 
-
+from app.Exceptions.Authentication.authentication import InvalidCredentialsException,MissingCredentialsException, AuthenticationException
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def _unauthorized() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
 
 
 def get_current_employee(
@@ -29,7 +23,7 @@ def get_current_employee(
     db: Session = Depends(get_db),
 ) -> Employee:
     if credentials is None:
-        raise _unauthorized()
+        raise MissingCredentialsException()
 
     try:
         claims = verify_access_token(credentials.credentials)
@@ -42,11 +36,11 @@ def get_current_employee(
         TypeError,
         ValueError,
     ):
-        raise _unauthorized() from None
+        raise AuthenticationException()
 
     employee = db.get(Employee, employee_id)
     if employee is None or employee.status != "active":
-        raise _unauthorized()
+        raise AuthenticationException("Could not authenticate the Employee check the employee again")
 
     current_credential_version = db.scalar(
         select(EmployeeCredential.credential_version).where(
@@ -54,6 +48,6 @@ def get_current_employee(
         )
     )
     if current_credential_version != credential_version:
-        raise _unauthorized()
+        raise InvalidCredentialsException()
 
     return employee

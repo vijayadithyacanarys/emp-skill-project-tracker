@@ -161,10 +161,15 @@ export function Skills() {
 
   const pageCount = Math.max(1, Math.ceil(filteredSkills.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
-  const paginatedSkills = filteredSkills.slice(
+const paginatedSkills = filteredSkills
+  .slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   )
+  .map((skill, index) => ({
+    ...skill,
+    serial_number: (currentPage - 1) * PAGE_SIZE + index + 1,
+  }))
 
   const refreshSkills = () => {
     setIsLoading(true)
@@ -247,7 +252,6 @@ export function Skills() {
   }
 
   const columns = [
-    { key: 'skill_id', header: 'ID' },
     { key: 'skill_name', header: 'Skill name' },
     {
       key: 'description',

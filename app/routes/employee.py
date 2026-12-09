@@ -45,6 +45,9 @@ from app.services.rbac_assignment_service import (
     get_employee_roles,
     remove_employee_role,
 )
+from app.services.excel_credential_service import (
+    append_employee_credentials,
+)
 from app.utils.excel_parser import read_excel_batches
 
 
@@ -66,7 +69,7 @@ def upload_employees(
 ):
     total_inserted = 0
     generated_credentials = []
-
+    database_committed = False
     try:
         if db.in_transaction():
             db.rollback()
@@ -77,6 +80,9 @@ def upload_employees(
 
                 generated_credentials.extend(batch_credentials)
                 total_inserted += len(batch)
+        # Export once, after all database batches have committed
+        database_committed = True
+        append_employee_credentials(generated_credentials)
 
         return {
             "message": "Employees imported successfully",
@@ -100,6 +106,17 @@ def upload_employees(
 
     except Exception:
         db.rollback()
+
+        if database_committed:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=(
+                    "Employees were imported successfully, "
+                    "but credential Excel export failed. "
+                    "Do not retry the employee import."
+                ),
+            ) from None
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to import employees",
@@ -123,6 +140,16 @@ def create_employee_endpoint(
             employee_data,
         )
 
+        # Export credentials after successful database commit
+        append_employee_credentials([
+            {
+                "email": employee.email,
+                "temporary_password": temporary_password,
+            }
+        ])
+
+        print(temporary_password)
+
         employee_response = EmployeeResponse.model_validate(
             employee
         ).model_dump()
@@ -138,6 +165,11 @@ def create_employee_endpoint(
             detail=str(error),
         ) from error
 
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Employee created, but credential export failed or another error occurred.",
+        ) from None
 
 # GET ALL EMPLOYEES
 @router.get(

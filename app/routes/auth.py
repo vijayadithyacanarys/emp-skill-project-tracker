@@ -35,7 +35,6 @@ def login(
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    print("everything good")
 
     employee, credential_version = authenticated_employee
     print(authenticated_employee)

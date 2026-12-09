@@ -4,7 +4,6 @@ from uuid import UUID
 from typing import Literal
 
 from app.db_compat import (
-    is_mssql_database_configured,
     validate_email_whitespace,
 )
 
@@ -29,17 +28,18 @@ class EmployeeCreate(BaseModel):
     @field_validator("email", mode="before")
     @classmethod
     def reject_mssql_email_whitespace(cls, value: object) -> object:
-        if is_mssql_database_configured():
-            validate_email_whitespace(value, "mssql")
+        if validate_email_whitespace(value, "mssql"):
+            return value
+
         return value
 
 
 class EmployeeUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=100)
-    email: EmailStr | None = None
-    role_ids: list[int] | None = Field(default=None, min_length=1)
-    experience_years: float | None = Field(default=None, ge=0)
-    status: EmployeeStatus | None = None
+    name: str | None 
+    email: EmailStr | None
+    role_ids: list[int] | None 
+    experience_years: float | None 
+    status: EmployeeStatus | None 
 
     @field_validator("role_ids")
     @classmethod
@@ -51,8 +51,7 @@ class EmployeeUpdate(BaseModel):
     @field_validator("email", mode="before")
     @classmethod
     def reject_mssql_email_whitespace(cls, value: object) -> object:
-        if is_mssql_database_configured():
-            validate_email_whitespace(value, "mssql")
+        validate_email_whitespace(value, "mssql")
         return value
 
 class EmployeeResponse(BaseModel):

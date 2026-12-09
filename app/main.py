@@ -1,7 +1,20 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.Exceptions.app_exception import BaseAppException
+from fastapi.responses import JSONResponse
 
 app = FastAPI()
+
+@app.exception_handler(BaseAppException)
+async def my_exception_handler(request,exc):
+    return JSONResponse(
+        status_code= exc.http_code,
+        content=create_error_response(
+            message=exc.message
+            )
+    )
+
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -46,3 +59,13 @@ app.include_router(module_router)
 
 from app.routes.assignment import router as assignment_router
 app.include_router(assignment_router)
+
+def create_error_response(
+        message:str,
+)->dict :
+    return{
+        "error":{
+            "message":message
+        }
+    }
+    

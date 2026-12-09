@@ -65,7 +65,7 @@ def update_skill(
 
     existing_skill = db.scalar(
         select(Skill).where(
-            exact_string_equal(Skill.skill_name, skill_data.skill_name),
+            Skill.skill_name == skill_data.skill_name,
             Skill.skill_id != skill_id
         )
     )

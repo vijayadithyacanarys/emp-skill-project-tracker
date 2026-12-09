@@ -71,8 +71,7 @@ class Employee(Base):
     status: Mapped[str] = mapped_column(
         unicode_string(20),
         nullable=False,
-        default="active",
-        server_default="active"
+        default="active"
     )
     
 

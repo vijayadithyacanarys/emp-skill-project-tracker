@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select,func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -6,14 +6,12 @@ from app.db_compat import exact_string_equal
 from app.models.role import Role
 from app.schemas.role import RoleCreate, RoleUpdate
 from app.models.employee_role import EmployeeRole
-
+from fastapi import HTTPException,status
 
 # CREATE
 def create_role(db: Session, role_data: RoleCreate):
     existing_role = db.scalar(
-        select(Role).where(
-            exact_string_equal(Role.role_name, role_data.role_name)
-        )
+        select(Role).where(Role.role_name == role_data.role_name)
     )
 
     if existing_role:
@@ -55,9 +53,7 @@ def update_role(
         return None
 
     existing_role = db.scalar(
-        select(Role).where(
-            exact_string_equal(Role.role_name, role_data.role_name),
-            Role.role_id != role_id
+        select(Role).where(Role.role_name == role_data.role_name
         )
     )
 
@@ -103,9 +99,9 @@ def delete_role(db: Session, role_id: int):
             ).all()
 
             if any(count <= 1 for _, count in role_counts):
-                raise ValueError(
-                    "Cannot delete this role because it is the "
-                    "only assigned role for one or more employees"
+                raise HTTPException(
+                    detail="Cannot delete this role because it is the only assigned role for one or more employees",
+                    status_code=status.HTTP_400_BAD_REQUEST
                 )
 
         db.delete(role)

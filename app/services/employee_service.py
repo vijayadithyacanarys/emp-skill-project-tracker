@@ -297,7 +297,7 @@ def bulk_insert_employees(db: Session, batch):
             )
 
         # Parse comma-separated role IDs
-        raw_role_ids = record.get("role_ids")
+        raw_role_ids = str(record.get("role_ids"))
 
         if not isinstance(raw_role_ids, str) or not raw_role_ids.strip():
             raise ValueError(
