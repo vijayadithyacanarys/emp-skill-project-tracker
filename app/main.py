@@ -1,18 +1,38 @@
-from fastapi import FastAPI
+from fastapi import FastAPI,Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.Exceptions.app_exception import BaseAppException
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+# from app.middleware.log_middleware import log_middleware
+from app.Logging.logging import logger
 
 app = FastAPI()
 
 @app.exception_handler(BaseAppException)
 async def my_exception_handler(request,exc):
+
+    log_data = {
+        "exception_type": type(exc).__name__,
+        "error_message": exc.message,
+        "http_code": exc.http_code,
+        "http_method": request.method,
+        "endpoint": request.url.path,
+    }
+
+    logger.warning(
+        "Exception occured",
+        extra={
+            "log_data":log_data
+        }
+    )
     return JSONResponse(
         status_code= exc.http_code,
         content=create_error_response(
             message=exc.message
             )
     )
+
+# app.add_middleware(BaseHTTPMiddleware,dispatch=log_middleware)
 
 
 

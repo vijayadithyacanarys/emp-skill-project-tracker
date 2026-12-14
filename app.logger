@@ -1,0 +1,21 @@
+2026-12-14 15:48:45,593 - [INFO] - {'url': '/', 'method': 'GET', 'process_time': 0.19323110580444336}
+2026-12-14 15:48:50,408 - [INFO] - {'url': '/docs', 'method': 'GET', 'process_time': 0.0005717277526855469}
+2026-12-14 15:48:50,939 - [INFO] - {'url': '/openapi.json', 'method': 'GET', 'process_time': 0.22395753860473633}
+2026-12-14 15:49:01,275 - [INFO] - {'url': '/auth/login', 'method': 'POST', 'process_time': 2.4996557235717773}
+2026-12-14 16:59:22,239 - [INFO] - {'url': '/docs', 'method': 'GET', 'process_time': 0.010083913803100586}
+2026-12-14 16:59:22,860 - [INFO] - {'url': '/openapi.json', 'method': 'GET', 'process_time': 0.004949331283569336}
+2026-12-14 16:59:51,001 - [INFO] - {'url': '/auth/login', 'method': 'POST', 'process_time': 0.17372655868530273}
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+{"timestamp": "14-12-2026 19:09:26", "level": "INFO", "message": "{'url': '/', 'method': 'GET', 'process_time': 0.22538304328918457}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:09:30", "level": "INFO", "message": "{'url': '/docs', 'method': 'GET', 'process_time': 0.0010991096496582031}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:09:31", "level": "INFO", "message": "{'url': '/openapi.json', 'method': 'GET', 'process_time': 0.3062105178833008}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:09:41", "level": "INFO", "message": "{'url': '/auth/login', 'method': 'POST', 'process_time': 0.4030423164367676}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:13:51", "level": "INFO", "message": "{'url': '/auth/login', 'method': 'POST', 'process_time': 0.13076210021972656}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:15:09", "level": "INFO", "message": "{'url': '/auth/login', 'method': 'POST', 'process_time': 0.12584924697875977}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:17:01", "level": "INFO", "message": "{'url': '/auth/login', 'method': 'POST', 'process_time': 0.8217864036560059}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:17:20", "level": "WARNING", "message": "Exception occured", "source": {"file": "main.py", "function": "my_exception_handler"}, "context": {"exception_type": "MissingCredentialsException", "error_message": "Missing Credentials", "http_code": 401, "http_method": "GET", "endpoint": "/roles/"}}
+{"timestamp": "14-12-2026 19:17:20", "level": "INFO", "message": "{'url': '/roles/', 'method': 'GET', 'process_time': 0.023427963256835938}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:17:55", "level": "WARNING", "message": "Exception occured", "source": {"file": "main.py", "function": "my_exception_handler"}, "context": {"exception_type": "MissingCredentialsException", "error_message": "Missing Credentials", "http_code": 401, "http_method": "GET", "endpoint": "/roles/"}}
+{"timestamp": "14-12-2026 19:17:55", "level": "INFO", "message": "{'url': '/roles/', 'method': 'GET', 'process_time': 0.002736330032348633}", "source": {"file": "log_middleware.py", "function": "log_middleware"}}
+{"timestamp": "14-12-2026 19:19:20", "level": "WARNING", "message": "Exception occured", "source": {"file": "main.py", "function": "my_exception_handler"}, "context": {"exception_type": "MissingCredentialsException", "error_message": "Missing Credentials", "http_code": 401, "http_method": "GET", "endpoint": "/roles/"}}
